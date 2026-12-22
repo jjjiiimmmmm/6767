@@ -111,6 +111,7 @@
     }
     .icon-button:hover { transform: translateY(-2px); border-color: var(--accent); }
     .icon-button svg { width: 19px; height: 19px; }
+    #view-toggle { display: none; }
 
     main {
       display: grid;
@@ -348,7 +349,69 @@
     .notice { min-height: 16px; margin: 8px 0 0; color: var(--muted); font-size: 11px; }
     footer { margin-top: 27px; color: var(--muted); font-size: 12px; text-align: center; }
 
-    button:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 2px; }
+    .encouragement-card {
+      display: flex;
+      max-width: 420px;
+      align-items: center;
+      gap: 12px;
+      margin: 14px auto 0;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface-soft);
+      color: var(--text);
+      text-align: left;
+    }
+    .encouragement-card[hidden] { display: none; }
+    .encouragement-image { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 10px; object-fit: cover; }
+    .encouragement-text { margin: 0; font-size: 13px; font-weight: 650; line-height: 1.55; }
+    .settings-dialog {
+      width: min(560px, calc(100vw - 24px));
+      max-width: none;
+      max-height: 88vh;
+      max-height: 88dvh;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+    .settings-dialog::backdrop { background: rgb(20 23 21 / 48%); backdrop-filter: blur(3px); }
+    .settings-content { max-height: 88vh; max-height: 88dvh; padding: 24px; overflow: auto; }
+    .settings-dialog-header { position: sticky; top: -24px; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: -24px -24px 18px; padding: 20px 24px 14px; background: var(--surface); }
+    .settings-dialog-header h2 { margin: 0; font-size: 19px; }
+    .close-button { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--muted); font-size: 22px; cursor: pointer; }
+    .settings-section { padding: 16px 0; border-top: 1px solid var(--line); }
+    .settings-section:first-of-type { border-top: 0; padding-top: 0; }
+    .settings-section h3 { margin: 0 0 12px; font-size: 14px; }
+    .theme-select {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .encouragement-options { margin-top: 12px; }
+    .option-list { display: grid; gap: 9px; }
+    .option-choice { display: flex; align-items: flex-start; gap: 9px; color: var(--text); font-size: 13px; line-height: 1.5; }
+    .option-choice input { margin-top: 3px; accent-color: var(--accent); }
+    .custom-phrase-form { display: flex; gap: 8px; margin-top: 12px; }
+    .custom-phrase-form .todo-input { flex: 1; }
+    .custom-phrase-list { display: grid; gap: 5px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .custom-phrase-item { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 12px; }
+    .custom-phrase-item .option-choice { flex: 1; }
+    .upload-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+    .upload-button { display: inline-flex; min-height: 38px; align-items: center; padding: 0 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 12px; cursor: pointer; }
+    .upload-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .image-preview { width: 58px; height: 58px; border: 1px solid var(--line); border-radius: 11px; object-fit: cover; }
+    .image-preview[hidden] { display: none; }
+    .remove-image { border: 0; background: transparent; color: var(--accent-deep); font-size: 12px; cursor: pointer; }
+    .setting-note { margin: 8px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 2px; }
     @media (max-width: 760px) {
       .app-shell { width: min(560px, calc(100% - 28px)); padding-top: 18px; }
       header { margin-bottom: 25px; }
@@ -357,6 +420,44 @@
       .side-column { grid-template-columns: 1fr; gap: 16px; }
       .timer-ring { width: min(270px, 70vw); }
       .mode-tabs { margin-top: 19px; }
+    }
+    @media (max-width: 600px) {
+      html, body { height: 100%; }
+      body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+      .app-shell { display: flex; width: calc(100% - 24px); height: 100vh; height: 100dvh; min-height: 0; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom)); }
+      header { flex: 0 0 auto; gap: 8px; margin-bottom: 8px; }
+      .brand { gap: 8px; font-size: 15px; }
+      .brand-mark { width: 34px; height: 34px; border-radius: 11px; }
+      .header-actions { gap: 7px; }
+      .icon-button { width: 38px; height: 38px; border-radius: 12px; }
+      .icon-button svg { width: 18px; height: 18px; }
+      #view-toggle { display: grid; }
+      main { display: block; min-height: 0; flex: 1; }
+      .timer-card { display: flex; height: 100%; min-height: 0; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 10px 14px; overflow: hidden; }
+      .eyebrow { margin-bottom: 2px; font-size: 11px; }
+      h1 { font-size: 21px; }
+      .mode-tabs { margin: 4px auto; padding: 4px; }
+      .mode-tab { padding: 8px 12px; }
+      .timer-ring { width: min(58vw, 30dvh, 250px); flex: 0 0 auto; margin: 2px auto; }
+      .time-display { font-size: clamp(52px, 15vw, 68px); }
+      .phase-caption { margin-top: 8px; font-size: 12px; }
+      .cycle-dots { gap: 8px; margin: 4px 0; }
+      .timer-controls { gap: 8px; }
+      .primary-button, .secondary-button { min-height: 44px; padding: 0 16px; font-size: 13px; }
+      .primary-button { min-width: 130px; }
+      .secondary-button { min-width: 92px; }
+      .phase-message { min-height: 18px; margin: 4px 0 0; font-size: 11px; }
+      .encouragement-card { max-width: 100%; margin-top: 4px; padding: 7px 10px; }
+      .encouragement-image { width: 42px; height: 42px; flex-basis: 42px; }
+      .encouragement-text { font-size: 12px; }
+      .side-column { display: none; height: 100%; }
+      .app-shell.show-tasks .timer-card { display: none; }
+      .app-shell.show-tasks .side-column { display: grid; }
+      .tasks-card { height: 100%; padding: 18px; overflow: auto; }
+      footer { display: none; }
+      .settings-dialog { width: calc(100vw - 20px); max-height: 90vh; max-height: 90dvh; border-radius: 18px; }
+      .settings-content { max-height: 90vh; max-height: 90dvh; padding: 18px; }
+      .settings-dialog-header { top: -18px; margin: -18px -18px 14px; padding: 15px 18px 12px; }
     }
     @media (max-width: 380px) {
       .mode-tab { padding: 9px 10px; font-size: 12px; }
@@ -373,10 +474,16 @@
     <header>
       <div class="brand"><span class="brand-mark" aria-hidden="true">◷</span><span>慢慢來 · 番茄鐘</span></div>
       <div class="header-actions">
+        <button class="icon-button" id="view-toggle" type="button" aria-label="查看今日待辦" title="查看今日待辦" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"></path><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"></path></svg>
+        </button>
         <button class="icon-button" id="theme-toggle" type="button" aria-label="切換深色主題" title="切換深色主題">
           <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"></path>
           </svg>
+        </button>
+        <button class="icon-button" id="settings-toggle" type="button" aria-label="開啟設定" title="設定">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"></path><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"></path></svg>
         </button>
       </div>
     </header>
@@ -412,6 +519,10 @@
           </button>
         </div>
         <p class="phase-message" id="phase-message" aria-live="polite"></p>
+        <div class="encouragement-card" id="encouragement-card" hidden aria-live="polite">
+          <img class="encouragement-image" id="encouragement-image" alt="" hidden>
+          <p class="encouragement-text" id="encouragement-text"></p>
+        </div>
       </section>
 
       <div class="side-column">
@@ -432,8 +543,28 @@
           <ul class="todo-list" id="todo-list" aria-live="polite"></ul>
         </section>
 
-        <section class="card settings-card" aria-labelledby="settings-heading">
-          <h2 id="settings-heading">計時設定</h2>
+      </div>
+    </main>
+    <footer>每一次專注，都是向前的一小步。</footer>
+  </div>
+
+  <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-heading">
+    <div class="settings-content">
+      <div class="settings-dialog-header">
+        <h2 id="settings-heading">設定</h2>
+        <button class="close-button" id="settings-close" type="button" aria-label="關閉設定">×</button>
+      </div>
+      <section class="settings-section" aria-labelledby="theme-heading">
+        <h3 id="theme-heading">外觀</h3>
+        <label class="setting-label" for="theme-mode">顏色主題</label>
+        <select class="theme-select" id="theme-mode">
+          <option value="system">跟隨系統</option>
+          <option value="light">淺色</option>
+          <option value="dark">深色</option>
+        </select>
+      </section>
+      <section class="settings-section settings-card" aria-labelledby="timer-settings-heading">
+        <h3 id="timer-settings-heading">計時設定</h3>
           <div class="setting-row">
             <label class="setting-label" for="focus-minutes">專注時間</label>
             <input class="setting-input" id="focus-minutes" type="number" min="1" max="180" inputmode="numeric">
@@ -458,19 +589,44 @@
             <button class="toggle" id="notification-toggle" type="button" role="switch" aria-label="桌面通知" aria-checked="false"></button>
           </div>
           <p class="notice" id="notification-notice" aria-live="polite">桌面通知需由瀏覽器授權。</p>
-        </section>
-      </div>
-    </main>
-    <footer>每一次專注，都是向前的一小步。</footer>
-  </div>
+      </section>
+      <section class="settings-section" aria-labelledby="encouragement-heading">
+        <div class="section-heading">
+          <h3 id="encouragement-heading">專注鼓勵</h3>
+          <button class="toggle" id="encouragement-toggle" type="button" role="switch" aria-label="專注鼓勵" aria-checked="true"></button>
+        </div>
+        <div class="encouragement-options" id="encouragement-options">
+          <p class="setting-note">每次完成專注時，顯示一則鼓勵與自選圖片。</p>
+          <div class="option-list" id="preset-phrases"></div>
+          <form class="custom-phrase-form" id="custom-phrase-form">
+            <input class="todo-input" id="custom-phrase-input" type="text" maxlength="140" placeholder="寫下自己的鼓勵語句..." aria-label="自訂鼓勵語句" autocomplete="off">
+            <button class="add-button" type="submit" aria-label="新增鼓勵語句">+</button>
+          </form>
+          <ul class="custom-phrase-list" id="custom-phrase-list"></ul>
+          <div class="upload-row">
+            <label class="upload-button" for="encouragement-upload">上傳鼓勵圖片<input id="encouragement-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
+            <img class="image-preview" id="image-preview" alt="鼓勵圖片預覽" hidden>
+            <button class="remove-image" id="remove-image" type="button" hidden>移除圖片</button>
+          </div>
+          <p class="setting-note" id="image-notice">圖片會縮小後保存在此瀏覽器，不會上傳到網路。</p>
+        </div>
+      </section>
+    </div>
+  </dialog>
 
   <script>
     "use strict";
 
-    // 所有偏好與每日紀錄都放在同一個 localStorage 項目中。
+    // 偏好與每日紀錄存入 localStorage；圖片另存，避免倒數時重複寫入大型資料。
     const STORAGE_KEY = "slowly-pomodoro-v1";
+    const IMAGE_STORAGE_KEY = "slowly-pomodoro-encouragement-image-v1";
     const DEFAULTS = { focus: 25, short: 5, long: 15 };
     const MODE_NAMES = { focus: "專注", short: "短休息", long: "長休息" };
+    const DEFAULT_ENCOURAGEMENTS = [
+      "一步一步來，你做得很好。",
+      "專注的時間，正在為你的目標累積力量。",
+      "完成這一輪了，記得給自己一點肯定。"
+    ];
     const CIRCLE_LENGTH = 2 * Math.PI * 91;
     const elements = {
       time: document.querySelector("#time-display"),
@@ -488,9 +644,28 @@
       date: document.querySelector("#date-label"),
       theme: document.querySelector("#theme-toggle"),
       themeIcon: document.querySelector("#theme-icon"),
+      themeMode: document.querySelector("#theme-mode"),
+      settingsToggle: document.querySelector("#settings-toggle"),
+      settingsDialog: document.querySelector("#settings-dialog"),
+      settingsClose: document.querySelector("#settings-close"),
+      viewToggle: document.querySelector("#view-toggle"),
+      appShell: document.querySelector(".app-shell"),
       sound: document.querySelector("#sound-toggle"),
       notifications: document.querySelector("#notification-toggle"),
-      notificationNotice: document.querySelector("#notification-notice")
+      notificationNotice: document.querySelector("#notification-notice"),
+      encouragementToggle: document.querySelector("#encouragement-toggle"),
+      encouragementOptions: document.querySelector("#encouragement-options"),
+      presetPhrases: document.querySelector("#preset-phrases"),
+      customPhraseForm: document.querySelector("#custom-phrase-form"),
+      customPhraseInput: document.querySelector("#custom-phrase-input"),
+      customPhraseList: document.querySelector("#custom-phrase-list"),
+      encouragementCard: document.querySelector("#encouragement-card"),
+      encouragementText: document.querySelector("#encouragement-text"),
+      encouragementImage: document.querySelector("#encouragement-image"),
+      imageUpload: document.querySelector("#encouragement-upload"),
+      imagePreview: document.querySelector("#image-preview"),
+      removeImage: document.querySelector("#remove-image"),
+      imageNotice: document.querySelector("#image-notice")
     };
 
     function readSavedState() {
@@ -506,15 +681,31 @@
 
     const saved = readSavedState();
     const validMode = ["focus", "short", "long"].includes(saved.mode) ? saved.mode : "focus";
+    const savedThemeMode = saved.themeMode || (["light", "dark"].includes(saved.theme) ? saved.theme : "system");
+    const savedEncouragement = saved.encouragement && typeof saved.encouragement === "object" ? saved.encouragement : {};
+    const savedImage = localStorage.getItem(IMAGE_STORAGE_KEY);
     const state = {
       settings: { ...DEFAULTS, ...(saved.settings || {}) },
       mode: validMode,
       remaining: 0,
       running: false,
       deadline: null,
-      theme: saved.theme === "dark" ? "dark" : "light",
+      themeMode: ["system", "light", "dark"].includes(savedThemeMode) ? savedThemeMode : "system",
       sound: saved.sound !== false,
       notifications: saved.notifications === true,
+      encouragement: {
+        enabled: savedEncouragement.enabled !== false,
+        presets: Array.isArray(savedEncouragement.presets)
+          ? savedEncouragement.presets.filter((index) => Number.isInteger(index) && index >= 0 && index < DEFAULT_ENCOURAGEMENTS.length)
+          : [0, 1, 2],
+        custom: Array.isArray(savedEncouragement.custom)
+          ? savedEncouragement.custom
+            .filter((phrase) => phrase && typeof phrase.text === "string")
+            .map((phrase) => ({ text: phrase.text.slice(0, 140), selected: phrase.selected !== false }))
+          : [],
+        image: savedImage || (typeof savedEncouragement.image === "string" ? savedEncouragement.image : ""),
+        currentMessage: ""
+      },
       days: saved.days && typeof saved.days === "object" ? saved.days : {},
       message: ""
     };
@@ -529,6 +720,7 @@
     state.remaining = Number.isFinite(saved.remaining) && saved.remaining >= 0
       ? Math.min(saved.remaining, state.settings[state.mode] * 60)
       : state.settings[state.mode] * 60;
+    let lastSavedSecond = Math.ceil(state.remaining);
 
     function todayKey() {
       const now = new Date();
@@ -543,16 +735,27 @@
       return state.days[key];
     }
 
+    function resolvedTheme() {
+      if (state.themeMode !== "system") return state.themeMode;
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+
     function saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         settings: state.settings,
         mode: state.mode,
         remaining: Math.ceil(state.remaining),
-        theme: state.theme,
+        themeMode: state.themeMode,
         sound: state.sound,
         notifications: state.notifications,
+        encouragement: {
+          enabled: state.encouragement.enabled,
+          presets: state.encouragement.presets,
+          custom: state.encouragement.custom
+        },
         days: state.days
       }));
+      lastSavedSecond = Math.ceil(state.remaining);
     }
 
     function formatTime(seconds) {
@@ -568,7 +771,8 @@
       const ratio = fullDuration > 0 ? remaining / fullDuration : 0;
       const display = formatTime(remaining);
       document.documentElement.dataset.mode = state.mode;
-      document.documentElement.dataset.theme = state.theme;
+      const activeTheme = resolvedTheme();
+      document.documentElement.dataset.theme = activeTheme;
       elements.time.textContent = display;
       elements.caption.textContent = `${MODE_NAMES[state.mode]}時間`;
       elements.progress.style.strokeDasharray = String(CIRCLE_LENGTH);
@@ -584,15 +788,84 @@
       document.querySelectorAll("[data-mode-button]").forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.modeButton === state.mode));
       });
-      elements.theme.setAttribute("aria-label", state.theme === "dark" ? "切換淺色主題" : "切換深色主題");
-      elements.theme.title = state.theme === "dark" ? "切換淺色主題" : "切換深色主題";
-      elements.themeIcon.innerHTML = state.theme === "dark"
+      elements.theme.setAttribute("aria-label", activeTheme === "dark" ? "切換淺色主題" : "切換深色主題");
+      elements.theme.title = activeTheme === "dark" ? "切換淺色主題" : "切換深色主題";
+      elements.themeIcon.innerHTML = activeTheme === "dark"
         ? '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>'
         : '<path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"></path>';
       elements.sound.setAttribute("aria-checked", String(state.sound));
       elements.notifications.setAttribute("aria-checked", String(state.notifications));
+      elements.encouragementToggle.setAttribute("aria-checked", String(state.encouragement.enabled));
+      elements.encouragementOptions.hidden = !state.encouragement.enabled;
+      renderEncouragementCard();
       renderCycleDots();
       renderToday();
+    }
+
+    function renderEncouragementCard() {
+      const visible = state.encouragement.enabled && Boolean(state.encouragement.currentMessage);
+      elements.encouragementCard.hidden = !visible;
+      elements.encouragementText.textContent = state.encouragement.currentMessage;
+      elements.encouragementImage.hidden = !state.encouragement.image;
+      if (state.encouragement.image && elements.encouragementImage.src !== state.encouragement.image) {
+        elements.encouragementImage.src = state.encouragement.image;
+      }
+    }
+
+    function renderEncouragementSettings() {
+      elements.encouragementToggle.setAttribute("aria-checked", String(state.encouragement.enabled));
+      elements.encouragementOptions.hidden = !state.encouragement.enabled;
+      elements.presetPhrases.replaceChildren(...DEFAULT_ENCOURAGEMENTS.map((phrase, index) => {
+        const label = document.createElement("label");
+        label.className = "option-choice";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = state.encouragement.presets.includes(index);
+        checkbox.addEventListener("change", () => {
+          state.encouragement.presets = checkbox.checked
+            ? [...new Set([...state.encouragement.presets, index])]
+            : state.encouragement.presets.filter((selected) => selected !== index);
+          saveState();
+        });
+        const text = document.createElement("span");
+        text.textContent = phrase;
+        label.append(checkbox, text);
+        return label;
+      }));
+      elements.customPhraseList.replaceChildren(...state.encouragement.custom.map((phrase, index) => {
+        const item = document.createElement("li");
+        item.className = "custom-phrase-item";
+        const label = document.createElement("label");
+        label.className = "option-choice";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = phrase.selected;
+        checkbox.addEventListener("change", () => {
+          state.encouragement.custom[index].selected = checkbox.checked;
+          saveState();
+        });
+        const text = document.createElement("span");
+        text.textContent = phrase.text;
+        label.append(checkbox, text);
+        const remove = document.createElement("button");
+        remove.className = "delete-todo";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `刪除鼓勵語句：${phrase.text}`);
+        remove.addEventListener("click", () => {
+          state.encouragement.custom.splice(index, 1);
+          saveState();
+          renderEncouragementSettings();
+        });
+        item.append(label, remove);
+        return item;
+      }));
+      const hasImage = Boolean(state.encouragement.image);
+      elements.imagePreview.hidden = !hasImage;
+      elements.removeImage.hidden = !hasImage;
+      if (hasImage && elements.imagePreview.src !== state.encouragement.image) {
+        elements.imagePreview.src = state.encouragement.image;
+      }
     }
 
     function renderCycleDots() {
@@ -714,9 +987,17 @@
         const longBreak = record.completed % 4 === 0;
         nextMode = longBreak ? "long" : "short";
         message = longBreak ? "太棒了！已完成 4 個專注，接下來進入長休息。" : "專注完成！喝口水，準備好就開始休息。";
+        const encouragements = [
+          ...state.encouragement.presets.map((index) => DEFAULT_ENCOURAGEMENTS[index]),
+          ...state.encouragement.custom.filter((phrase) => phrase.selected).map((phrase) => phrase.text)
+        ];
+        state.encouragement.currentMessage = state.encouragement.enabled
+          ? (encouragements[Math.floor(Math.random() * encouragements.length)] || "太棒了，記得給自己一點肯定。")
+          : "";
       } else {
         nextMode = "focus";
         message = "休息結束，準備好迎接下一輪專注了嗎？";
+        state.encouragement.currentMessage = "";
       }
       saveState();
       if (state.sound) playChime();
@@ -732,11 +1013,12 @@
         return;
       }
       render();
-      saveState();
+      if (Math.ceil(state.remaining) !== lastSavedSecond) saveState();
     }
 
     document.querySelectorAll("[data-mode-button]").forEach((button) => {
       button.addEventListener("click", () => {
+        state.encouragement.currentMessage = "";
         modeChanged(button.dataset.modeButton);
       });
     });
@@ -755,6 +1037,7 @@
         render();
         return;
       }
+      state.encouragement.currentMessage = "";
       prepareAudio();
       if (state.remaining <= 0) state.remaining = state.settings[state.mode] * 60;
       state.running = true;
@@ -768,6 +1051,7 @@
       state.deadline = null;
       state.remaining = state.settings[state.mode] * 60;
       state.message = "";
+      state.encouragement.currentMessage = "";
       saveState();
       render();
     });
@@ -811,15 +1095,124 @@
     });
 
     elements.theme.addEventListener("click", () => {
-      state.theme = state.theme === "dark" ? "light" : "dark";
+      state.themeMode = resolvedTheme() === "dark" ? "light" : "dark";
+      elements.themeMode.value = state.themeMode;
       saveState();
       render();
+    });
+
+    elements.settingsToggle.addEventListener("click", () => elements.settingsDialog.showModal());
+    elements.settingsClose.addEventListener("click", () => elements.settingsDialog.close());
+
+    elements.viewToggle.addEventListener("click", () => {
+      const showingTasks = elements.appShell.classList.toggle("show-tasks");
+      elements.viewToggle.setAttribute("aria-pressed", String(showingTasks));
+      elements.viewToggle.setAttribute("aria-label", showingTasks ? "返回計時器" : "查看今日待辦");
+      elements.viewToggle.title = showingTasks ? "返回計時器" : "查看今日待辦";
+    });
+
+    elements.themeMode.addEventListener("change", () => {
+      state.themeMode = elements.themeMode.value;
+      saveState();
+      render();
+    });
+
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    // 跟隨系統時即時更新介面，手動選擇淺色或深色則不受系統變更影響。
+    systemTheme.addEventListener("change", () => {
+      if (state.themeMode === "system") render();
     });
 
     elements.sound.addEventListener("click", () => {
       state.sound = !state.sound;
       saveState();
       render();
+    });
+
+    elements.encouragementToggle.addEventListener("click", () => {
+      state.encouragement.enabled = !state.encouragement.enabled;
+      if (!state.encouragement.enabled) state.encouragement.currentMessage = "";
+      saveState();
+      render();
+      renderEncouragementSettings();
+    });
+
+    elements.customPhraseForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = elements.customPhraseInput.value.trim();
+      if (!text) {
+        elements.customPhraseInput.focus();
+        return;
+      }
+      state.encouragement.custom.push({ text, selected: true });
+      elements.customPhraseInput.value = "";
+      saveState();
+      renderEncouragementSettings();
+      elements.customPhraseInput.focus();
+    });
+
+    elements.imageUpload.addEventListener("change", () => {
+      const file = elements.imageUpload.files[0];
+      if (!file) return;
+      const supportedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+      if (!supportedTypes.includes(file.type)) {
+        elements.imageNotice.textContent = "請選擇 JPG、PNG、WebP、GIF 或 AVIF 圖片。";
+        elements.imageUpload.value = "";
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        elements.imageNotice.textContent = "圖片需小於 10 MB，請選擇較小的檔案。";
+        elements.imageUpload.value = "";
+        return;
+      }
+      const objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        try {
+          const scale = Math.min(1, 720 / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d");
+          context.fillStyle = "#ffffff";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const previousImage = state.encouragement.image;
+          state.encouragement.image = canvas.toDataURL("image/jpeg", 0.78);
+          try {
+            localStorage.setItem(IMAGE_STORAGE_KEY, state.encouragement.image);
+          } catch (error) {
+            state.encouragement.image = previousImage;
+            elements.imageNotice.textContent = "瀏覽器儲存空間不足，圖片未能保存。請移除舊圖片或使用較小圖片。";
+            console.error("無法保存鼓勵圖片。", error);
+          }
+          renderEncouragementSettings();
+          renderEncouragementCard();
+          if (state.encouragement.image === previousImage) return;
+          elements.imageNotice.textContent = "圖片已縮小並保存在此瀏覽器，不會上傳到網路。";
+        } catch (error) {
+          elements.imageNotice.textContent = "無法讀取這張圖片，請改用其他圖片檔案。";
+          console.error("無法處理鼓勵圖片。", error);
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+          elements.imageUpload.value = "";
+        }
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        elements.imageNotice.textContent = "無法讀取這張圖片，請改用其他圖片檔案。";
+        elements.imageUpload.value = "";
+      };
+      image.src = objectUrl;
+    });
+
+    elements.removeImage.addEventListener("click", () => {
+      state.encouragement.image = "";
+      localStorage.removeItem(IMAGE_STORAGE_KEY);
+      saveState();
+      renderEncouragementSettings();
+      renderEncouragementCard();
+      elements.imageNotice.textContent = "圖片已移除。";
     });
 
     elements.notifications.addEventListener("click", async () => {
@@ -847,6 +1240,8 @@
 
     // 以結束時間計算剩餘秒數，避免背景分頁節流導致計時累積誤差。
     window.setInterval(updateClock, 250);
+    elements.themeMode.value = state.themeMode;
+    renderEncouragementSettings();
     render();
   </script>
 </body>
