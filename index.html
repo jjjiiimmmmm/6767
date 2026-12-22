@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f2">
+  <title>25:00 · 番茄鐘</title>
+  <style>
+    /* 色彩變數會隨主題與計時模式切換。 */
+    :root {
+      color-scheme: light;
+      --page: #f7f5f2;
+      --surface: #fff;
+      --surface-soft: #f3f0ed;
+      --text: #292725;
+      --muted: #89847f;
+      --line: #eae6e1;
+      --accent: #d76658;
+      --accent-deep: #bd5145;
+      --accent-soft: #f7e8e4;
+      --shadow: 0 18px 55px rgb(52 42 35 / 7%);
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #171918;
+      --surface: #222624;
+      --surface-soft: #2b302d;
+      --text: #f0f0eb;
+      --muted: #a4aaa5;
+      --line: #383e3a;
+      --accent: #e57b6c;
+      --accent-deep: #f09183;
+      --accent-soft: #392b29;
+      --shadow: 0 18px 55px rgb(0 0 0 / 22%);
+    }
+
+    :root[data-mode="short"],
+    :root[data-mode="long"] {
+      --accent: #5b9b79;
+      --accent-deep: #438360;
+      --accent-soft: #e8f2eb;
+    }
+
+    :root[data-theme="dark"][data-mode="short"],
+    :root[data-theme="dark"][data-mode="long"] {
+      --accent: #79b58f;
+      --accent-deep: #96cba8;
+      --accent-soft: #293a30;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+      transition: background .25s ease, color .25s ease;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .app-shell {
+      width: min(1060px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 28px 0 40px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 48px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 17px;
+      font-weight: 750;
+      letter-spacing: .03em;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 13px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 20px;
+    }
+
+    .header-actions { display: flex; gap: 10px; }
+    .icon-button {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--surface);
+      cursor: pointer;
+      transition: transform .18s ease, border-color .18s ease;
+    }
+    .icon-button:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .icon-button svg { width: 19px; height: 19px; }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(310px, .85fr);
+      align-items: start;
+      gap: 24px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .timer-card {
+      min-height: 610px;
+      padding: 34px 38px 30px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: .12em;
+    }
+    h1 { margin: 0; font-size: clamp(24px, 3vw, 30px); letter-spacing: .02em; }
+    .mode-tabs {
+      display: flex;
+      width: fit-content;
+      max-width: 100%;
+      gap: 5px;
+      margin: 25px auto 18px;
+      padding: 5px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+    }
+    .mode-tab {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+    }
+    .mode-tab[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 2px 8px rgb(35 30 25 / 8%);
+    }
+
+    .timer-ring {
+      position: relative;
+      display: grid;
+      width: min(290px, 72vw);
+      aspect-ratio: 1;
+      margin: 3px auto 16px;
+      place-items: center;
+    }
+    .timer-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring-track, .ring-progress { fill: none; stroke-width: 7; }
+    .ring-track { stroke: var(--surface-soft); }
+    .ring-progress {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      transition: stroke-dashoffset .35s linear, stroke .25s ease;
+    }
+    .timer-face { position: relative; z-index: 1; }
+    .time-display {
+      font-size: clamp(58px, 8vw, 76px);
+      font-variant-numeric: tabular-nums;
+      font-weight: 720;
+      letter-spacing: -.055em;
+      line-height: 1;
+    }
+    .phase-caption { margin-top: 13px; color: var(--muted); font-size: 14px; }
+    .cycle-dots { display: flex; justify-content: center; gap: 9px; margin: 13px 0 22px; }
+    .cycle-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+    .cycle-dot.is-done { background: var(--accent); }
+
+    .timer-controls { display: flex; justify-content: center; align-items: center; gap: 12px; }
+    .primary-button, .secondary-button {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 0 24px;
+      border: 0;
+      border-radius: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .16s ease, filter .16s ease;
+    }
+    .primary-button { min-width: 145px; background: var(--accent); color: #fff; box-shadow: 0 7px 18px color-mix(in srgb, var(--accent) 25%, transparent); }
+    .primary-button:hover, .secondary-button:hover { transform: translateY(-2px); filter: brightness(1.04); }
+    .secondary-button { min-width: 105px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+    .primary-button svg, .secondary-button svg { width: 17px; height: 17px; }
+
+    .phase-message {
+      min-height: 24px;
+      margin: 17px 0 0;
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .side-column { display: grid; gap: 20px; }
+    .tasks-card, .settings-card { padding: 25px 26px; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .section-heading h2 { margin: 0; font-size: 17px; }
+    .date-label { color: var(--muted); font-size: 12px; }
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 19px 0 17px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+    }
+    .stat-icon { font-size: 19px; }
+    .stat-number { color: var(--accent); font-size: 19px; font-weight: 750; }
+    .stat-description { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+    .todo-form { display: flex; gap: 8px; }
+    .todo-input {
+      width: 100%;
+      min-width: 0;
+      height: 42px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      outline: none;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .todo-input:focus, .setting-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+    .add-button {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      flex: 0 0 42px;
+      place-items: center;
+      border: 0;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 23px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .todo-list { display: grid; gap: 3px; margin: 13px 0 0; padding: 0; list-style: none; }
+    .todo-item { display: flex; align-items: center; gap: 10px; min-height: 39px; }
+    .todo-check {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 17px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .todo-text { flex: 1; overflow-wrap: anywhere; font-size: 13px; }
+    .todo-item.is-complete .todo-text { color: var(--muted); text-decoration: line-through; }
+    .delete-todo {
+      width: 30px;
+      height: 30px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .delete-todo:hover { background: var(--surface-soft); color: var(--accent); }
+    .empty-state { padding: 14px 0 4px; color: var(--muted); font-size: 13px; text-align: center; }
+
+    .settings-card { padding-top: 21px; padding-bottom: 21px; }
+    .settings-card h2 { margin: 0 0 16px; font-size: 16px; }
+    .setting-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+    .setting-label { flex: 1; font-size: 13px; }
+    .setting-input {
+      width: 70px;
+      height: 36px;
+      padding: 0 9px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      outline: none;
+      background: var(--surface);
+      color: var(--text);
+      text-align: center;
+    }
+    .minute-unit { color: var(--muted); font-size: 12px; }
+    .preference-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 11px;
+      padding-top: 15px;
+      border-top: 1px solid var(--line);
+    }
+    .preference-label { color: var(--muted); font-size: 12px; }
+    .toggle {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      flex: 0 0 38px;
+      padding: 0;
+      border: 0;
+      border-radius: 20px;
+      background: var(--line);
+      cursor: pointer;
+      transition: background .2s ease;
+    }
+    .toggle::after {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: white;
+      content: "";
+      transition: transform .2s ease;
+    }
+    .toggle[aria-checked="true"] { background: var(--accent); }
+    .toggle[aria-checked="true"]::after { transform: translateX(16px); }
+    .notice { min-height: 16px; margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+    footer { margin-top: 27px; color: var(--muted); font-size: 12px; text-align: center; }
+
+    button:focus-visible, input:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 2px; }
+    @media (max-width: 760px) {
+      .app-shell { width: min(560px, calc(100% - 28px)); padding-top: 18px; }
+      header { margin-bottom: 25px; }
+      main { grid-template-columns: 1fr; gap: 16px; }
+      .timer-card { min-height: auto; padding: 28px 20px 24px; }
+      .side-column { grid-template-columns: 1fr; gap: 16px; }
+      .timer-ring { width: min(270px, 70vw); }
+      .mode-tabs { margin-top: 19px; }
+    }
+    @media (max-width: 380px) {
+      .mode-tab { padding: 9px 10px; font-size: 12px; }
+      .tasks-card, .settings-card { padding-right: 19px; padding-left: 19px; }
+      .time-display { font-size: 58px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">◷</span><span>慢慢來 · 番茄鐘</span></div>
+      <div class="header-actions">
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="切換深色主題" title="切換深色主題">
+          <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="card timer-card" aria-labelledby="timer-heading">
+        <p class="eyebrow">把注意力，留給此刻</p>
+        <h1 id="timer-heading">準備好專注了嗎？</h1>
+        <div class="mode-tabs" role="group" aria-label="選擇計時模式">
+          <button class="mode-tab" type="button" data-mode-button="focus" aria-pressed="true">專注</button>
+          <button class="mode-tab" type="button" data-mode-button="short" aria-pressed="false">短休息</button>
+          <button class="mode-tab" type="button" data-mode-button="long" aria-pressed="false">長休息</button>
+        </div>
+        <div class="timer-ring" role="timer" aria-label="剩餘時間">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="ring-track" cx="100" cy="100" r="91"></circle>
+            <circle class="ring-progress" id="ring-progress" cx="100" cy="100" r="91"></circle>
+          </svg>
+          <div class="timer-face">
+            <div class="time-display" id="time-display">25:00</div>
+            <div class="phase-caption" id="phase-caption">專注時間</div>
+          </div>
+        </div>
+        <div class="cycle-dots" id="cycle-dots" aria-label="本輪專注進度"></div>
+        <div class="timer-controls">
+          <button class="primary-button" id="start-button" type="button">
+            <svg id="start-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.1 5.2a1 1 0 0 1 0 1.8l-9.1 5.2c-.7.4-1.6-.1-1.6-.9V5.8Z"></path></svg>
+            <span>開始專注</span>
+          </button>
+          <button class="secondary-button" id="reset-button" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"></path><path d="M3 3v5h5"></path></svg>
+            <span>重設</span>
+          </button>
+        </div>
+        <p class="phase-message" id="phase-message" aria-live="polite"></p>
+      </section>
+
+      <div class="side-column">
+        <section class="card tasks-card" aria-labelledby="tasks-heading">
+          <div class="section-heading">
+            <h2 id="tasks-heading">今日待辦</h2>
+            <span class="date-label" id="date-label"></span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-icon" aria-hidden="true">🍅</span>
+            <span class="stat-number" id="completed-count">0</span>
+            <span class="stat-description">今日完成番茄</span>
+          </div>
+          <form class="todo-form" id="todo-form">
+            <input class="todo-input" id="todo-input" type="text" maxlength="120" placeholder="新增一項待辦..." aria-label="新增今日待辦事項" autocomplete="off">
+            <button class="add-button" type="submit" aria-label="新增待辦">+</button>
+          </form>
+          <ul class="todo-list" id="todo-list" aria-live="polite"></ul>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">計時設定</h2>
+          <div class="setting-row">
+            <label class="setting-label" for="focus-minutes">專注時間</label>
+            <input class="setting-input" id="focus-minutes" type="number" min="1" max="180" inputmode="numeric">
+            <span class="minute-unit">分鐘</span>
+          </div>
+          <div class="setting-row">
+            <label class="setting-label" for="short-minutes">短休息</label>
+            <input class="setting-input" id="short-minutes" type="number" min="1" max="60" inputmode="numeric">
+            <span class="minute-unit">分鐘</span>
+          </div>
+          <div class="setting-row">
+            <label class="setting-label" for="long-minutes">長休息</label>
+            <input class="setting-input" id="long-minutes" type="number" min="1" max="90" inputmode="numeric">
+            <span class="minute-unit">分鐘</span>
+          </div>
+          <div class="preference-row">
+            <span class="preference-label">結束提示音</span>
+            <button class="toggle" id="sound-toggle" type="button" role="switch" aria-label="結束提示音" aria-checked="true"></button>
+          </div>
+          <div class="preference-row">
+            <span class="preference-label">桌面通知</span>
+            <button class="toggle" id="notification-toggle" type="button" role="switch" aria-label="桌面通知" aria-checked="false"></button>
+          </div>
+          <p class="notice" id="notification-notice" aria-live="polite">桌面通知需由瀏覽器授權。</p>
+        </section>
+      </div>
+    </main>
+    <footer>每一次專注，都是向前的一小步。</footer>
+  </div>
+
+  <script>
+    "use strict";
+
+    // 所有偏好與每日紀錄都放在同一個 localStorage 項目中。
+    const STORAGE_KEY = "slowly-pomodoro-v1";
+    const DEFAULTS = { focus: 25, short: 5, long: 15 };
+    const MODE_NAMES = { focus: "專注", short: "短休息", long: "長休息" };
+    const CIRCLE_LENGTH = 2 * Math.PI * 91;
+    const elements = {
+      time: document.querySelector("#time-display"),
+      caption: document.querySelector("#phase-caption"),
+      progress: document.querySelector("#ring-progress"),
+      start: document.querySelector("#start-button"),
+      startIcon: document.querySelector("#start-icon"),
+      reset: document.querySelector("#reset-button"),
+      message: document.querySelector("#phase-message"),
+      dots: document.querySelector("#cycle-dots"),
+      count: document.querySelector("#completed-count"),
+      todoForm: document.querySelector("#todo-form"),
+      todoInput: document.querySelector("#todo-input"),
+      todoList: document.querySelector("#todo-list"),
+      date: document.querySelector("#date-label"),
+      theme: document.querySelector("#theme-toggle"),
+      themeIcon: document.querySelector("#theme-icon"),
+      sound: document.querySelector("#sound-toggle"),
+      notifications: document.querySelector("#notification-toggle"),
+      notificationNotice: document.querySelector("#notification-notice")
+    };
+
+    function readSavedState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return {};
+      try {
+        return JSON.parse(raw);
+      } catch (error) {
+        console.warn("番茄鐘的本機資料格式無法讀取，已使用預設設定。", error);
+        return {};
+      }
+    }
+
+    const saved = readSavedState();
+    const validMode = ["focus", "short", "long"].includes(saved.mode) ? saved.mode : "focus";
+    const state = {
+      settings: { ...DEFAULTS, ...(saved.settings || {}) },
+      mode: validMode,
+      remaining: 0,
+      running: false,
+      deadline: null,
+      theme: saved.theme === "dark" ? "dark" : "light",
+      sound: saved.sound !== false,
+      notifications: saved.notifications === true,
+      days: saved.days && typeof saved.days === "object" ? saved.days : {},
+      message: ""
+    };
+    let audioContext = null;
+
+    // 將設定限制在合理範圍，並避免載入非數字或空值。
+    for (const [mode, defaultValue] of Object.entries(DEFAULTS)) {
+      const limit = mode === "focus" ? 180 : mode === "short" ? 60 : 90;
+      const value = Number(state.settings[mode]);
+      state.settings[mode] = Number.isInteger(value) && value >= 1 && value <= limit ? value : defaultValue;
+    }
+    state.remaining = Number.isFinite(saved.remaining) && saved.remaining >= 0
+      ? Math.min(saved.remaining, state.settings[state.mode] * 60)
+      : state.settings[state.mode] * 60;
+
+    function todayKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    }
+
+    function todayRecord() {
+      const key = todayKey();
+      if (!state.days[key] || typeof state.days[key] !== "object") state.days[key] = { completed: 0, todos: [] };
+      if (!Array.isArray(state.days[key].todos)) state.days[key].todos = [];
+      if (!Number.isInteger(state.days[key].completed) || state.days[key].completed < 0) state.days[key].completed = 0;
+      return state.days[key];
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        settings: state.settings,
+        mode: state.mode,
+        remaining: Math.ceil(state.remaining),
+        theme: state.theme,
+        sound: state.sound,
+        notifications: state.notifications,
+        days: state.days
+      }));
+    }
+
+    function formatTime(seconds) {
+      const safeSeconds = Math.max(0, Math.ceil(seconds));
+      const minutes = Math.floor(safeSeconds / 60);
+      const remainder = safeSeconds % 60;
+      return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+    }
+
+    function render() {
+      const fullDuration = state.settings[state.mode] * 60;
+      const remaining = Math.min(state.remaining, fullDuration);
+      const ratio = fullDuration > 0 ? remaining / fullDuration : 0;
+      const display = formatTime(remaining);
+      document.documentElement.dataset.mode = state.mode;
+      document.documentElement.dataset.theme = state.theme;
+      elements.time.textContent = display;
+      elements.caption.textContent = `${MODE_NAMES[state.mode]}時間`;
+      elements.progress.style.strokeDasharray = String(CIRCLE_LENGTH);
+      elements.progress.style.strokeDashoffset = String(CIRCLE_LENGTH * (1 - ratio));
+      elements.start.querySelector("span").textContent = state.running ? "暫停計時" : "開始" + (state.mode === "focus" ? "專注" : MODE_NAMES[state.mode]);
+      elements.start.setAttribute("aria-label", state.running ? "暫停計時" : "開始計時");
+      elements.startIcon.innerHTML = state.running
+        ? '<path d="M7 5h4v14H7zM14 5h4v14h-4z"></path>'
+        : '<path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.1 5.2a1 1 0 0 1 0 1.8l-9.1 5.2c-.7.4-1.6-.1-1.6-.9V5.8Z"></path>';
+      elements.message.textContent = state.message;
+      document.title = `${display} · ${MODE_NAMES[state.mode]}｜番茄鐘`;
+
+      document.querySelectorAll("[data-mode-button]").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.modeButton === state.mode));
+      });
+      elements.theme.setAttribute("aria-label", state.theme === "dark" ? "切換淺色主題" : "切換深色主題");
+      elements.theme.title = state.theme === "dark" ? "切換淺色主題" : "切換深色主題";
+      elements.themeIcon.innerHTML = state.theme === "dark"
+        ? '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>'
+        : '<path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.5 8.5 0 1 0 20.2 15.1Z"></path>';
+      elements.sound.setAttribute("aria-checked", String(state.sound));
+      elements.notifications.setAttribute("aria-checked", String(state.notifications));
+      renderCycleDots();
+      renderToday();
+    }
+
+    function renderCycleDots() {
+      const completed = todayRecord().completed % 4;
+      elements.dots.replaceChildren(...Array.from({ length: 4 }, (_, index) => {
+        const dot = document.createElement("span");
+        dot.className = `cycle-dot${index < completed ? " is-done" : ""}`;
+        dot.setAttribute("aria-hidden", "true");
+        return dot;
+      }));
+      elements.dots.setAttribute("aria-label", `本輪已完成 ${completed} 個專注`);
+    }
+
+    function renderToday() {
+      const record = todayRecord();
+      const date = new Date();
+      elements.date.textContent = new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", weekday: "short" }).format(date);
+      elements.count.textContent = String(record.completed);
+      elements.todoList.replaceChildren();
+      if (record.todos.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty-state";
+        empty.textContent = "今天還沒有待辦，新增一件小事吧。";
+        elements.todoList.append(empty);
+        return;
+      }
+      record.todos.forEach((todo, index) => {
+        const item = document.createElement("li");
+        item.className = `todo-item${todo.done ? " is-complete" : ""}`;
+        const checkbox = document.createElement("input");
+        checkbox.className = "todo-check";
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(todo.done);
+        checkbox.setAttribute("aria-label", `完成待辦：${todo.text}`);
+        checkbox.addEventListener("change", () => {
+          todayRecord().todos[index].done = checkbox.checked;
+          saveState();
+          renderToday();
+        });
+        const text = document.createElement("span");
+        text.className = "todo-text";
+        text.textContent = todo.text;
+        const remove = document.createElement("button");
+        remove.className = "delete-todo";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `刪除待辦：${todo.text}`);
+        remove.addEventListener("click", () => {
+          todayRecord().todos.splice(index, 1);
+          saveState();
+          renderToday();
+        });
+        item.append(checkbox, text, remove);
+        elements.todoList.append(item);
+      });
+    }
+
+    function modeChanged(mode, message = "") {
+      state.running = false;
+      state.deadline = null;
+      state.mode = mode;
+      state.remaining = state.settings[mode] * 60;
+      state.message = message;
+      saveState();
+      render();
+    }
+
+    function playChime() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) {
+        elements.message.textContent = "此瀏覽器不支援提示音，仍可使用計時器。";
+        return;
+      }
+      if (!audioContext) audioContext = new AudioContextClass();
+      const now = audioContext.currentTime;
+      [660, 880, 990].forEach((frequency, index) => {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, now + index * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + index * 0.18 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.18 + 0.16);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(now + index * 0.18);
+        oscillator.stop(now + index * 0.18 + 0.17);
+      });
+    }
+
+    function prepareAudio() {
+      if (!state.sound) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioContext) audioContext = new AudioContextClass();
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch((error) => {
+          console.warn("瀏覽器未能啟用提示音。", error);
+          elements.message.textContent = "瀏覽器未允許播放提示音。";
+        });
+      }
+    }
+
+    function notify(title, body) {
+      if (state.notifications && "Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body });
+      }
+    }
+
+    function finishPhase() {
+      state.running = false;
+      state.deadline = null;
+      state.remaining = 0;
+      let nextMode = state.mode;
+      let message;
+      if (state.mode === "focus") {
+        const record = todayRecord();
+        record.completed += 1;
+        const longBreak = record.completed % 4 === 0;
+        nextMode = longBreak ? "long" : "short";
+        message = longBreak ? "太棒了！已完成 4 個專注，接下來進入長休息。" : "專注完成！喝口水，準備好就開始休息。";
+      } else {
+        nextMode = "focus";
+        message = "休息結束，準備好迎接下一輪專注了嗎？";
+      }
+      saveState();
+      if (state.sound) playChime();
+      notify("番茄鐘時間到", message);
+      modeChanged(nextMode, message);
+    }
+
+    function updateClock() {
+      if (!state.running || state.deadline === null) return;
+      state.remaining = Math.max(0, (state.deadline - Date.now()) / 1000);
+      if (state.remaining <= 0) {
+        finishPhase();
+        return;
+      }
+      render();
+      saveState();
+    }
+
+    document.querySelectorAll("[data-mode-button]").forEach((button) => {
+      button.addEventListener("click", () => {
+        modeChanged(button.dataset.modeButton);
+      });
+    });
+
+    elements.start.addEventListener("click", () => {
+      state.message = "";
+      if (state.running) {
+        if (state.deadline <= Date.now()) {
+          finishPhase();
+          return;
+        }
+        state.remaining = Math.max(0, (state.deadline - Date.now()) / 1000);
+        state.running = false;
+        state.deadline = null;
+        saveState();
+        render();
+        return;
+      }
+      prepareAudio();
+      if (state.remaining <= 0) state.remaining = state.settings[state.mode] * 60;
+      state.running = true;
+      state.deadline = Date.now() + state.remaining * 1000;
+      saveState();
+      render();
+    });
+
+    elements.reset.addEventListener("click", () => {
+      state.running = false;
+      state.deadline = null;
+      state.remaining = state.settings[state.mode] * 60;
+      state.message = "";
+      saveState();
+      render();
+    });
+
+    ["focus", "short", "long"].forEach((mode) => {
+      const input = document.querySelector(`#${mode}-minutes`);
+      input.value = String(state.settings[mode]);
+      input.addEventListener("change", () => {
+        const limit = mode === "focus" ? 180 : mode === "short" ? 60 : 90;
+        const value = Number(input.value);
+        if (!Number.isInteger(value) || value < 1 || value > limit) {
+          input.value = String(state.settings[mode]);
+          input.setCustomValidity(`請輸入 1 到 ${limit} 之間的整數。`);
+          input.reportValidity();
+          input.setCustomValidity("");
+          return;
+        }
+        state.settings[mode] = value;
+        if (state.mode === mode) {
+          state.remaining = value * 60;
+          if (state.running) state.deadline = Date.now() + state.remaining * 1000;
+        }
+        state.message = "";
+        saveState();
+        render();
+      });
+    });
+
+    elements.todoForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = elements.todoInput.value.trim();
+      if (!text) {
+        elements.todoInput.focus();
+        return;
+      }
+      todayRecord().todos.push({ text, done: false });
+      elements.todoInput.value = "";
+      saveState();
+      renderToday();
+      elements.todoInput.focus();
+    });
+
+    elements.theme.addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      saveState();
+      render();
+    });
+
+    elements.sound.addEventListener("click", () => {
+      state.sound = !state.sound;
+      saveState();
+      render();
+    });
+
+    elements.notifications.addEventListener("click", async () => {
+      if (!("Notification" in window)) {
+        elements.notificationNotice.textContent = "此瀏覽器不支援桌面通知。";
+        return;
+      }
+      if (state.notifications) {
+        state.notifications = false;
+        elements.notificationNotice.textContent = "桌面通知已關閉。";
+      } else if (Notification.permission === "granted") {
+        state.notifications = true;
+        elements.notificationNotice.textContent = "桌面通知已開啟。";
+      } else if (Notification.permission === "denied") {
+        elements.notificationNotice.textContent = "通知權限已被封鎖，請至瀏覽器設定中允許。";
+        return;
+      } else {
+        const permission = await Notification.requestPermission();
+        state.notifications = permission === "granted";
+        elements.notificationNotice.textContent = state.notifications ? "桌面通知已開啟。" : "尚未取得通知權限。";
+      }
+      saveState();
+      render();
+    });
+
+    // 以結束時間計算剩餘秒數，避免背景分頁節流導致計時累積誤差。
+    window.setInterval(updateClock, 250);
+    render();
+  </script>
+</body>
+</html>
