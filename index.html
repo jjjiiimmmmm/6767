@@ -583,19 +583,13 @@
       <section class="settings-section" aria-labelledby="account-heading">
         <h3 id="account-heading">帳號與跨裝置同步</h3>
         <p class="setting-note" id="account-status" aria-live="polite">目前使用本機保存。</p>
-        <form id="auth-form">
-          <label class="setting-note" for="auth-email">電子郵件</label>
-          <input class="todo-input" id="auth-email" type="email" maxlength="254" autocomplete="email" required>
-          <label class="setting-note" for="auth-password">密碼（至少 12 字元）</label>
-          <input class="todo-input" id="auth-password" type="password" minlength="12" maxlength="72" autocomplete="current-password" required>
-          <div id="turnstile-container" class="setting-note"></div>
-          <div class="account-actions">
-            <button class="primary-button" type="submit" data-auth-action="login">登入</button>
-            <button class="secondary-button" type="button" data-auth-action="register">建立帳號</button>
-            <button class="secondary-button" type="button" data-auth-action="admin-application">申請管理員</button>
-            <button class="secondary-button" id="auth-logout" type="button" hidden>登出</button>
-          </div>
-        </form>
+        <div id="auth-form" hidden>
+          <div id="google-signin-button"></div>
+        </div>
+        <div class="account-actions">
+          <button class="secondary-button" id="admin-application" type="button" hidden>申請管理員</button>
+          <button class="secondary-button" id="auth-logout" type="button" hidden>登出 Google 帳號</button>
+        </div>
         <p class="notice" id="auth-notice" aria-live="polite"></p>
         <div id="cloud-choice" class="account-actions" hidden>
           <button class="primary-button" id="cloud-load" type="button">載入雲端資料</button>
@@ -684,7 +678,9 @@
     "use strict";
 
     // 偏好與每日紀錄存入 localStorage；圖片另存，避免倒數時重複寫入大型資料。
+    const GAS_WEB_APP_URL = "PASTE_APPS_SCRIPT_WEB_APP_URL";
     const STORAGE_KEY = "slowly-pomodoro-v1";
+    const CLOUD_USER_KEY = "slowly-pomodoro-cloud-user";
     const IMAGE_STORAGE_KEY = "slowly-pomodoro-encouragement-image-v1";
     const DEFAULTS = { focus: 25, short: 5, long: 15 };
     const MODE_NAMES = { focus: "專注", short: "短休息", long: "長休息" };
@@ -709,11 +705,10 @@
       todoList: document.querySelector("#todo-list"),
       historyList: document.querySelector("#history-list"),
       authForm: document.querySelector("#auth-form"),
-      authEmail: document.querySelector("#auth-email"),
-      authPassword: document.querySelector("#auth-password"),
       authStatus: document.querySelector("#account-status"),
       authNotice: document.querySelector("#auth-notice"),
       authLogout: document.querySelector("#auth-logout"),
+      adminApplication: document.querySelector("#admin-application"),
       cloudChoice: document.querySelector("#cloud-choice"),
       cloudLoad: document.querySelector("#cloud-load"),
       cloudUpload: document.querySelector("#cloud-upload"),
@@ -802,14 +797,18 @@
     };
     let audioContext = null;
     let currentUser = null;
+    let googleIdToken = null;
     let remoteState = null;
     let systemConfig = null;
     let syncTimer = null;
-    let turnstileWidget = null;
     let syncPaused = false;
     let cloudRevision = null;
     let syncInFlight = false;
     let pendingSnapshot = null;
+    let gasBridgeFrame = null;
+    let gasBridgeOrigin = null;
+    let gasBridgeReady = null;
+    const pendingGasRequests = new Map();
 
     // 將設定限制在合理範圍，並避免載入非數字或空值。
     for (const [mode, defaultValue] of Object.entries(DEFAULTS)) {
@@ -870,37 +869,131 @@
       }
     }
 
-    async function apiRequest(path, options = {}) {
-      const response = await fetch(path, {
-        credentials: "same-origin",
-        ...options,
-        headers: { "Content-Type": "application/json", ...options.headers }
+    function isAppsScriptOrigin(origin) {
+      try {
+        const parsedOrigin = new URL(origin);
+        return parsedOrigin.protocol === "https:"
+          && (parsedOrigin.hostname === "script.google.com"
+            || parsedOrigin.hostname === "script.googleusercontent.com"
+            || parsedOrigin.hostname.endsWith(".script.googleusercontent.com"));
+      } catch (_error) {
+        return false;
+      }
+    }
+
+    function ensureGasBridge() {
+      if (GAS_WEB_APP_URL === "PASTE_APPS_SCRIPT_WEB_APP_URL") {
+        throw new Error("尚未設定 Apps Script 網址，雲端功能無法使用。");
+      }
+      if (gasBridgeReady) return gasBridgeReady;
+      const bridgeUrl = new URL(GAS_WEB_APP_URL);
+      if (bridgeUrl.origin !== "https://script.google.com"
+          || !/^\/macros\/s\/[^/]+\/exec$/.test(bridgeUrl.pathname)) {
+        throw new Error("Apps Script 網址格式錯誤，請使用部署的 /exec 網址。");
+      }
+
+      gasBridgeReady = new Promise((resolve, reject) => {
+        gasBridgeFrame = document.createElement("iframe");
+        gasBridgeFrame.title = "Google Apps Script 資料同步";
+        gasBridgeFrame.tabIndex = -1;
+        gasBridgeFrame.setAttribute("aria-hidden", "true");
+        gasBridgeFrame.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden";
+        const timeout = window.setTimeout(() => reject(new Error("連線 Apps Script 逾時。")), 20000);
+
+        window.addEventListener("message", (event) => {
+          if (event.source !== gasBridgeFrame.contentWindow) return;
+          const message = event.data;
+          if (message?.type === "gas-bridge-ready" && !gasBridgeOrigin) {
+            if (!isAppsScriptOrigin(event.origin)) {
+              window.clearTimeout(timeout);
+              reject(new Error("Apps Script bridge 來源不受信任。"));
+              return;
+            }
+            gasBridgeOrigin = event.origin;
+            window.clearTimeout(timeout);
+            resolve();
+            return;
+          }
+          if (event.origin !== gasBridgeOrigin || message?.type !== "gas-response") return;
+          const pending = pendingGasRequests.get(message.id);
+          if (!pending) return;
+          pendingGasRequests.delete(message.id);
+          window.clearTimeout(pending.timeout);
+          pending.resolve(message.result);
+        });
+
+        gasBridgeFrame.addEventListener("error", () => {
+          window.clearTimeout(timeout);
+          reject(new Error("無法載入 Apps Script bridge。"));
+        }, { once: true });
+        gasBridgeFrame.src = bridgeUrl.toString();
+        document.body.append(gasBridgeFrame);
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const error = new Error(data.error || "伺服器要求失敗。");
-        error.status = response.status;
+      return gasBridgeReady;
+    }
+
+    async function callGasBackend(request) {
+      await ensureGasBridge();
+      const requestId = window.crypto?.randomUUID
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const result = await new Promise((resolve, reject) => {
+        const timeout = window.setTimeout(() => {
+          pendingGasRequests.delete(requestId);
+          reject(new Error("Apps Script 要求逾時。"));
+        }, 20000);
+        pendingGasRequests.set(requestId, { resolve, reject, timeout });
+        gasBridgeFrame.contentWindow.postMessage({
+          type: "gas-request",
+          id: requestId,
+          request
+        }, gasBridgeOrigin);
+      });
+      if (!result?.ok) {
+        const error = new Error(result?.error || "Apps Script 要求失敗。");
+        error.status = result?.status || 500;
         throw error;
       }
-      return data;
+      return result.data;
+    }
+
+    async function apiRequest(path, options = {}) {
+      let body = {};
+      if (options.body) {
+        try {
+          body = JSON.parse(options.body);
+        } catch (_error) {
+          throw new Error("要求內容不是有效的 JSON。");
+        }
+      }
+      return callGasBackend({
+        path,
+        method: (options.method || "GET").toUpperCase(),
+        body,
+        idToken: googleIdToken
+      });
     }
 
     async function syncCloudState(snapshot) {
-      if (syncPaused) return;
+      if (syncPaused || !currentUser) return;
       if (syncInFlight) {
         pendingSnapshot = snapshot;
         return;
       }
       syncInFlight = true;
+      const syncingUser = currentUser;
       try {
         const result = await apiRequest("/api/state", {
           method: "PUT",
           body: JSON.stringify({ state: snapshot, baseUpdatedAt: cloudRevision })
         });
+        if (currentUser !== syncingUser) return;
         cloudRevision = result.updatedAt;
         localStorage.setItem("slowly-pomodoro-cloud-synced-at", result.updatedAt);
+        localStorage.setItem(CLOUD_USER_KEY, syncingUser.email);
         elements.authStatus.textContent = `已同步至帳號；上次同步 ${new Date(result.updatedAt).toLocaleTimeString("zh-TW")}。`;
       } catch (error) {
+        if (currentUser !== syncingUser) return;
         if (error.status === 409) {
           syncPaused = true;
           pendingSnapshot = null;
@@ -909,6 +1002,8 @@
             remoteState = await apiRequest("/api/state");
             cloudRevision = remoteState.updatedAt;
             elements.cloudChoice.hidden = false;
+            elements.cloudLoad.hidden = !remoteState.state;
+            elements.cloudUpload.textContent = "以本機資料覆蓋";
             elements.authStatus.textContent = "雲端資料已由其他裝置更新，請選擇要保留的版本。";
           } catch (readError) {
             elements.authStatus.textContent = `同步衝突，無法讀取雲端版本：${readError.message}`;
@@ -1010,9 +1105,12 @@
       currentUser = user;
       elements.authForm.hidden = Boolean(user);
       elements.authLogout.hidden = !user;
+      elements.adminApplication.hidden = !user || ["admin", "superadmin"].includes(user.role);
       elements.adminPanel.hidden = !user || !["admin", "superadmin"].includes(user.role);
       elements.approvalPanel.hidden = !user || user.role !== "superadmin";
-      elements.authStatus.textContent = user ? `已登入：${user.email}` : "目前使用本機保存。";
+      elements.authStatus.textContent = user
+        ? `已登入：${user.email}`
+        : "使用 Google 帳號登入以啟用跨裝置同步；未登入的資料只保存在此瀏覽器。";
       if (!user) return;
       elements.adminRole.textContent = user.role === "superadmin" ? "SuperAdmin" : "管理員";
       if (elements.adminPanel.hidden) return;
@@ -1021,27 +1119,63 @@
       if (user.role === "superadmin") await loadPendingApplications();
     }
 
+    function initializeGoogleIdentity(clientId) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          if (!window.google?.accounts?.id) {
+            reject(new Error("無法載入 Google 登入服務。"));
+            return;
+          }
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: handleGoogleCredential
+          });
+          window.google.accounts.id.renderButton(
+            document.querySelector("#google-signin-button"),
+            { theme: "outline", size: "large", locale: "zh-TW", text: "signin_with" }
+          );
+          resolve();
+        };
+        script.onerror = () => reject(new Error("無法載入 Google 登入服務。"));
+        document.head.append(script);
+      });
+    }
+
+    async function handleGoogleCredential(response) {
+      googleIdToken = response.credential;
+      elements.authNotice.textContent = "";
+      try {
+        const result = await apiRequest("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ idToken: googleIdToken })
+        });
+        await showSignedInUser(result.user);
+        await prepareCloudSync();
+      } catch (error) {
+        googleIdToken = null;
+        elements.authNotice.textContent = error.message;
+        await showSignedInUser(null);
+      }
+    }
+
     async function initializeRemote() {
       try {
         const data = await apiRequest("/api/public-config");
         applyServerConfig(data.config);
-        if (data.turnstileSiteKey) {
-          const script = document.createElement("script");
-          script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-          script.async = true;
-          script.defer = true;
-          script.onload = () => {
-            turnstileWidget = window.turnstile.render("#turnstile-container", { sitekey: data.turnstileSiteKey });
-          };
-          document.head.append(script);
-        } else {
-          document.querySelector("#turnstile-container").textContent = "伺服器尚未設定 Turnstile，帳號操作目前停用。";
-        }
+        if (!data.googleClientId) throw new Error("Apps Script 尚未設定 Google OAuth Client ID。");
+        elements.authForm.hidden = false;
+        await initializeGoogleIdentity(data.googleClientId);
         const auth = await apiRequest("/api/auth/me");
         await showSignedInUser(auth.user);
         if (auth.user) await prepareCloudSync();
-      } catch (_error) {
+        window.setInterval(refreshServerConfig, 60_000);
+      } catch (error) {
         elements.authStatus.textContent = "離線模式：資料只保存在此瀏覽器。";
+        elements.authNotice.textContent = error.message;
       }
     }
 
@@ -1049,8 +1183,11 @@
       const result = await apiRequest("/api/state");
       const localExists = Boolean(localStorage.getItem(STORAGE_KEY));
       const syncedAt = localStorage.getItem("slowly-pomodoro-cloud-synced-at");
-      if (result.state && syncedAt === result.updatedAt) {
+      const previousCloudUser = localStorage.getItem(CLOUD_USER_KEY);
+      if (result.state && syncedAt === result.updatedAt
+          && (!previousCloudUser || previousCloudUser === currentUser.email)) {
         cloudRevision = result.updatedAt;
+        localStorage.setItem(CLOUD_USER_KEY, currentUser.email);
         elements.authStatus.textContent = `已同步至帳號：${currentUser.email}`;
         return;
       }
@@ -1060,13 +1197,25 @@
         syncPaused = true;
         window.clearTimeout(syncTimer);
         elements.cloudChoice.hidden = false;
+        elements.cloudLoad.hidden = false;
+        elements.cloudUpload.textContent = "以本機資料覆蓋";
         elements.authStatus.textContent = "本機與雲端都有資料，請選擇要保留的版本。";
+        return;
+      }
+      if (!result.state && localExists && previousCloudUser && previousCloudUser !== currentUser.email) {
+        cloudRevision = null;
+        syncPaused = true;
+        elements.cloudChoice.hidden = false;
+        elements.cloudLoad.hidden = true;
+        elements.cloudUpload.textContent = "將本機資料同步到此帳號";
+        elements.authStatus.textContent = "本機資料上次同步到其他帳號；確認後才會複製到目前帳號。";
         return;
       }
       if (result.state) {
         cloudRevision = result.updatedAt;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(result.state));
         localStorage.setItem("slowly-pomodoro-cloud-synced-at", result.updatedAt);
+        localStorage.setItem(CLOUD_USER_KEY, currentUser.email);
         window.location.reload();
         return;
       }
@@ -1577,60 +1726,34 @@
       render();
     });
 
-    function captchaToken() {
-      if (!window.turnstile || turnstileWidget === null) return "";
-      return window.turnstile.getResponse(turnstileWidget);
-    }
+    elements.adminApplication.addEventListener("click", async () => {
+      try {
+        const result = await apiRequest("/api/auth/admin-application", { method: "POST", body: "{}" });
+        elements.authNotice.textContent = result.message;
+      } catch (error) {
+        elements.authNotice.textContent = error.message;
+      }
+    });
 
-    async function submitAuthAction(action) {
+    elements.authLogout.addEventListener("click", () => {
+      if (window.google?.accounts?.id) window.google.accounts.id.disableAutoSelect();
+      window.clearTimeout(syncTimer);
+      syncTimer = null;
+      pendingSnapshot = null;
+      googleIdToken = null;
+      syncPaused = false;
+      elements.cloudChoice.hidden = true;
+      elements.cloudLoad.hidden = false;
+      elements.cloudUpload.textContent = "以本機資料覆蓋";
       elements.authNotice.textContent = "";
-      try {
-        const result = await apiRequest(`/api/auth/${action}`, {
-          method: "POST",
-          body: JSON.stringify({
-            email: elements.authEmail.value.trim(),
-            password: elements.authPassword.value,
-            captchaToken: captchaToken()
-          })
-        });
-        if (action === "admin-application") {
-          elements.authNotice.textContent = result.message;
-        } else {
-          await showSignedInUser(result.user);
-          await prepareCloudSync();
-        }
-      } catch (error) {
-        elements.authNotice.textContent = error.message;
-      } finally {
-        if (window.turnstile && turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
-      }
-    }
-
-    elements.authForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      submitAuthAction("login");
-    });
-
-    document.querySelectorAll("[data-auth-action]").forEach((button) => {
-      button.addEventListener("click", () => submitAuthAction(button.dataset.authAction));
-    });
-
-    elements.authLogout.addEventListener("click", async () => {
-      try {
-        await apiRequest("/api/auth/logout", { method: "POST", body: "{}" });
-        currentUser = null;
-        syncPaused = false;
-        elements.cloudChoice.hidden = true;
-        await showSignedInUser(null);
-      } catch (error) {
-        elements.authNotice.textContent = error.message;
-      }
+      showSignedInUser(null);
     });
 
     elements.cloudLoad.addEventListener("click", () => {
       if (!remoteState || !remoteState.state) return;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteState.state));
       localStorage.setItem("slowly-pomodoro-cloud-synced-at", remoteState.updatedAt);
+      localStorage.setItem(CLOUD_USER_KEY, currentUser.email);
       window.location.reload();
     });
 
@@ -1671,7 +1794,6 @@
 
     // 以結束時間計算剩餘秒數，避免背景分頁節流導致計時累積誤差。
     window.setInterval(updateClock, 250);
-    window.setInterval(refreshServerConfig, 60_000);
     elements.themeMode.value = state.themeMode;
     renderEncouragementSettings();
     render();

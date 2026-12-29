@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+  </head>
+  <body>
+    <script>
+      "use strict";
+      const allowedParentOrigin = <?!= JSON.stringify(allowedOrigin) ?>;
+
+      window.addEventListener("message", (event) => {
+        if (event.source !== parent || event.origin !== allowedParentOrigin) return;
+        const message = event.data;
+        if (!message || message.type !== "gas-request" || typeof message.id !== "string") return;
+
+        google.script.run
+          .withSuccessHandler((result) => {
+            parent.postMessage({ type: "gas-response", id: message.id, result }, allowedParentOrigin);
+          })
+          .withFailureHandler((error) => {
+            parent.postMessage({
+              type: "gas-response",
+              id: message.id,
+              result: { ok: false, status: 500, error: error.message || "Apps Script 要求失敗。" }
+            }, allowedParentOrigin);
+          })
+          .dispatch(message.request);
+      });
+
+      window.addEventListener("load", () => {
+        parent.postMessage({ type: "gas-bridge-ready" }, allowedParentOrigin);
+      });
+    </script>
+  </body>
+</html>
