@@ -50,6 +50,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
       min-width: 320px;
@@ -282,6 +283,9 @@
     }
     .todo-text { flex: 1; overflow-wrap: anywhere; font-size: 13px; }
     .todo-item.is-complete .todo-text { color: var(--muted); text-decoration: line-through; }
+    .history-list { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .history-item { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
+    .history-item strong { color: var(--text); font-weight: 600; }
     .delete-todo {
       width: 30px;
       height: 30px;
@@ -402,6 +406,16 @@
     .custom-phrase-form { display: flex; gap: 8px; margin-top: 12px; }
     .custom-phrase-form .todo-input { flex: 1; }
     .custom-phrase-list { display: grid; gap: 5px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .history-heading { margin: 20px 0 0; font-size: 14px; }
+    #system-announcement { margin: -24px 0 22px; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); font-size: 13px; }
+    #system-announcement[hidden] { display: none; }
+    .admin-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; }
+    .admin-fields .setting-row { min-width: 0; }
+    .admin-fields .setting-input { width: 78px; }
+    .account-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .account-actions .secondary-button, .account-actions .primary-button { min-width: 0; min-height: 40px; padding: 0 13px; font-size: 12px; }
+    .admin-list { display: grid; gap: 9px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .admin-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
     .custom-phrase-item { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 12px; }
     .custom-phrase-item .option-choice { flex: 1; }
     .upload-row { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
@@ -488,6 +502,7 @@
       </div>
     </header>
 
+    <div id="system-announcement" hidden aria-live="polite"></div>
     <main>
       <section class="card timer-card" aria-labelledby="timer-heading">
         <p class="eyebrow">把注意力，留給此刻</p>
@@ -541,11 +556,13 @@
             <button class="add-button" type="submit" aria-label="新增待辦">+</button>
           </form>
           <ul class="todo-list" id="todo-list" aria-live="polite"></ul>
+          <h3 class="history-heading">最近完成</h3>
+          <ul class="history-list" id="history-list" aria-live="polite"></ul>
         </section>
 
       </div>
     </main>
-    <footer>每一次專注，都是向前的一小步。</footer>
+    <footer>每一次專注，都是向前的一小步。 <span id="system-version"></span></footer>
   </div>
 
   <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-heading">
@@ -562,6 +579,55 @@
           <option value="light">淺色</option>
           <option value="dark">深色</option>
         </select>
+      </section>
+      <section class="settings-section" aria-labelledby="account-heading">
+        <h3 id="account-heading">帳號與跨裝置同步</h3>
+        <p class="setting-note" id="account-status" aria-live="polite">目前使用本機保存。</p>
+        <form id="auth-form">
+          <label class="setting-note" for="auth-email">電子郵件</label>
+          <input class="todo-input" id="auth-email" type="email" maxlength="254" autocomplete="email" required>
+          <label class="setting-note" for="auth-password">密碼（至少 12 字元）</label>
+          <input class="todo-input" id="auth-password" type="password" minlength="12" maxlength="72" autocomplete="current-password" required>
+          <div id="turnstile-container" class="setting-note"></div>
+          <div class="account-actions">
+            <button class="primary-button" type="submit" data-auth-action="login">登入</button>
+            <button class="secondary-button" type="button" data-auth-action="register">建立帳號</button>
+            <button class="secondary-button" type="button" data-auth-action="admin-application">申請管理員</button>
+            <button class="secondary-button" id="auth-logout" type="button" hidden>登出</button>
+          </div>
+        </form>
+        <p class="notice" id="auth-notice" aria-live="polite"></p>
+        <div id="cloud-choice" class="account-actions" hidden>
+          <button class="primary-button" id="cloud-load" type="button">載入雲端資料</button>
+          <button class="secondary-button" id="cloud-upload" type="button">以本機資料覆蓋</button>
+        </div>
+      </section>
+      <section class="settings-section" id="admin-panel" aria-labelledby="admin-heading" hidden>
+        <h3 id="admin-heading">管理員編輯模式</h3>
+        <p class="setting-note" id="admin-role"></p>
+        <form id="admin-config-form">
+          <div class="admin-fields">
+            <label class="setting-row"><span class="setting-label">專注分鐘</span><input class="setting-input" name="focus" type="number" min="1" max="180" required></label>
+            <label class="setting-row"><span class="setting-label">短休息</span><input class="setting-input" name="short" type="number" min="1" max="60" required></label>
+            <label class="setting-row"><span class="setting-label">長休息</span><input class="setting-input" name="long" type="number" min="1" max="90" required></label>
+            <label class="setting-row"><span class="setting-label">系統版本</span><input class="setting-input" name="version" type="text" maxlength="20" required></label>
+            <label class="setting-row"><span class="setting-label">強調色</span><input class="setting-input" name="accent" type="color"></label>
+            <label class="setting-row"><span class="setting-label">背景色</span><input class="setting-input" name="background" type="color"></label>
+            <label class="setting-row"><span class="setting-label">字體</span><select class="theme-select" name="font"><option value="system">系統無襯線</option><option value="serif">襯線</option><option value="rounded">圓體</option></select></label>
+            <label class="setting-row"><span class="setting-label">結束提示音</span><input name="sound" type="checkbox"></label>
+            <label class="setting-row"><span class="setting-label">版面順序</span><select class="theme-select" name="layoutOrder"><option value="timer,tasks">計時器在前</option><option value="tasks,timer">待辦在前</option></select></label>
+          </div>
+          <label class="setting-note" for="admin-announcement">全站公告</label>
+          <input class="todo-input" id="admin-announcement" name="announcement" maxlength="500">
+          <label class="setting-note" for="admin-changelog">更新日誌</label>
+          <textarea class="todo-input" id="admin-changelog" name="changelog" maxlength="5000" rows="4"></textarea>
+          <div class="account-actions"><button class="primary-button" type="submit">發布全域設定</button></div>
+        </form>
+        <p class="notice" id="admin-notice" aria-live="polite"></p>
+        <div id="approval-panel" hidden>
+          <h3>管理員權限申請</h3>
+          <ul class="admin-list" id="pending-applications"></ul>
+        </div>
       </section>
       <section class="settings-section settings-card" aria-labelledby="timer-settings-heading">
         <h3 id="timer-settings-heading">計時設定</h3>
@@ -641,6 +707,24 @@
       todoForm: document.querySelector("#todo-form"),
       todoInput: document.querySelector("#todo-input"),
       todoList: document.querySelector("#todo-list"),
+      historyList: document.querySelector("#history-list"),
+      authForm: document.querySelector("#auth-form"),
+      authEmail: document.querySelector("#auth-email"),
+      authPassword: document.querySelector("#auth-password"),
+      authStatus: document.querySelector("#account-status"),
+      authNotice: document.querySelector("#auth-notice"),
+      authLogout: document.querySelector("#auth-logout"),
+      cloudChoice: document.querySelector("#cloud-choice"),
+      cloudLoad: document.querySelector("#cloud-load"),
+      cloudUpload: document.querySelector("#cloud-upload"),
+      adminPanel: document.querySelector("#admin-panel"),
+      adminRole: document.querySelector("#admin-role"),
+      adminConfigForm: document.querySelector("#admin-config-form"),
+      adminNotice: document.querySelector("#admin-notice"),
+      approvalPanel: document.querySelector("#approval-panel"),
+      pendingApplications: document.querySelector("#pending-applications"),
+      systemAnnouncement: document.querySelector("#system-announcement"),
+      systemVersion: document.querySelector("#system-version"),
       date: document.querySelector("#date-label"),
       theme: document.querySelector("#theme-toggle"),
       themeIcon: document.querySelector("#theme-icon"),
@@ -681,15 +765,19 @@
 
     const saved = readSavedState();
     const validMode = ["focus", "short", "long"].includes(saved.mode) ? saved.mode : "focus";
+    const restoredRunning = saved.running === true && Number.isFinite(saved.deadline);
     const savedThemeMode = saved.themeMode || (["light", "dark"].includes(saved.theme) ? saved.theme : "system");
     const savedEncouragement = saved.encouragement && typeof saved.encouragement === "object" ? saved.encouragement : {};
     const savedImage = localStorage.getItem(IMAGE_STORAGE_KEY);
     const state = {
       settings: { ...DEFAULTS, ...(saved.settings || {}) },
+      settingsCustomized: saved.settingsCustomized === true || Object.keys(DEFAULTS).some((mode) =>
+        Number.isFinite(Number(saved.settings?.[mode])) && Number(saved.settings[mode]) !== DEFAULTS[mode]
+      ),
       mode: validMode,
       remaining: 0,
-      running: false,
-      deadline: null,
+      running: restoredRunning,
+      deadline: restoredRunning ? saved.deadline : null,
       themeMode: ["system", "light", "dark"].includes(savedThemeMode) ? savedThemeMode : "system",
       sound: saved.sound !== false,
       notifications: saved.notifications === true,
@@ -707,9 +795,21 @@
         currentMessage: ""
       },
       days: saved.days && typeof saved.days === "object" ? saved.days : {},
+      history: Array.isArray(saved.history) ? saved.history.filter((entry) =>
+        entry && entry.mode === "focus" && typeof entry.completedAt === "string" && Number.isFinite(entry.durationSeconds)
+      ).slice(-1000) : [],
       message: ""
     };
     let audioContext = null;
+    let currentUser = null;
+    let remoteState = null;
+    let systemConfig = null;
+    let syncTimer = null;
+    let turnstileWidget = null;
+    let syncPaused = false;
+    let cloudRevision = null;
+    let syncInFlight = false;
+    let pendingSnapshot = null;
 
     // 將設定限制在合理範圍，並避免載入非數字或空值。
     for (const [mode, defaultValue] of Object.entries(DEFAULTS)) {
@@ -717,11 +817,11 @@
       const value = Number(state.settings[mode]);
       state.settings[mode] = Number.isInteger(value) && value >= 1 && value <= limit ? value : defaultValue;
     }
-    state.remaining = Number.isFinite(saved.remaining) && saved.remaining >= 0
-      ? Math.min(saved.remaining, state.settings[state.mode] * 60)
-      : state.settings[state.mode] * 60;
-    let lastSavedSecond = Math.ceil(state.remaining);
-
+    state.remaining = restoredRunning
+      ? Math.max(0, (saved.deadline - Date.now()) / 1000)
+      : Number.isFinite(saved.remaining) && saved.remaining >= 0
+        ? Math.min(saved.remaining, state.settings[state.mode] * 60)
+        : state.settings[state.mode] * 60;
     function todayKey() {
       const now = new Date();
       return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -740,11 +840,14 @@
       return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }
 
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    function serializeState() {
+      return {
         settings: state.settings,
+        settingsCustomized: state.settingsCustomized,
         mode: state.mode,
         remaining: Math.ceil(state.remaining),
+        running: state.running,
+        deadline: state.deadline,
         themeMode: state.themeMode,
         sound: state.sound,
         notifications: state.notifications,
@@ -753,9 +856,231 @@
           presets: state.encouragement.presets,
           custom: state.encouragement.custom
         },
-        days: state.days
-      }));
-      lastSavedSecond = Math.ceil(state.remaining);
+        days: state.days,
+        history: state.history.slice(-1000)
+      };
+    }
+
+    function saveState() {
+      const snapshot = serializeState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      if (currentUser && !syncPaused) {
+        window.clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(() => syncCloudState(snapshot), 800);
+      }
+    }
+
+    async function apiRequest(path, options = {}) {
+      const response = await fetch(path, {
+        credentials: "same-origin",
+        ...options,
+        headers: { "Content-Type": "application/json", ...options.headers }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(data.error || "伺服器要求失敗。");
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    }
+
+    async function syncCloudState(snapshot) {
+      if (syncPaused) return;
+      if (syncInFlight) {
+        pendingSnapshot = snapshot;
+        return;
+      }
+      syncInFlight = true;
+      try {
+        const result = await apiRequest("/api/state", {
+          method: "PUT",
+          body: JSON.stringify({ state: snapshot, baseUpdatedAt: cloudRevision })
+        });
+        cloudRevision = result.updatedAt;
+        localStorage.setItem("slowly-pomodoro-cloud-synced-at", result.updatedAt);
+        elements.authStatus.textContent = `已同步至帳號；上次同步 ${new Date(result.updatedAt).toLocaleTimeString("zh-TW")}。`;
+      } catch (error) {
+        if (error.status === 409) {
+          syncPaused = true;
+          pendingSnapshot = null;
+          window.clearTimeout(syncTimer);
+          try {
+            remoteState = await apiRequest("/api/state");
+            cloudRevision = remoteState.updatedAt;
+            elements.cloudChoice.hidden = false;
+            elements.authStatus.textContent = "雲端資料已由其他裝置更新，請選擇要保留的版本。";
+          } catch (readError) {
+            elements.authStatus.textContent = `同步衝突，無法讀取雲端版本：${readError.message}`;
+          }
+        } else {
+          elements.authStatus.textContent = `本機資料已保存；雲端同步失敗：${error.message}`;
+        }
+      } finally {
+        syncInFlight = false;
+        if (pendingSnapshot && !syncPaused) {
+          const nextSnapshot = pendingSnapshot;
+          pendingSnapshot = null;
+          syncCloudState(nextSnapshot);
+        }
+      }
+    }
+
+    function applyServerConfig(config) {
+      systemConfig = config;
+      for (const mode of Object.keys(DEFAULTS)) {
+        const value = Number(config[mode]);
+        if (!state.settingsCustomized && Number.isInteger(value) && value >= 1) state.settings[mode] = value;
+        const input = document.querySelector(`#${mode}-minutes`);
+        if (input) input.value = String(state.settings[mode]);
+      }
+      if (!state.running) state.remaining = state.settings[state.mode] * 60;
+      state.sound = config.sound !== false;
+      document.documentElement.style.setProperty("--accent", config.accent || "#d76658");
+      document.documentElement.style.setProperty("--page", config.background || "#f7f5f2");
+      document.body.style.fontFamily = config.font === "serif"
+        ? 'Georgia, "Noto Serif TC", serif'
+        : config.font === "rounded"
+          ? 'ui-rounded, "Noto Sans TC", sans-serif'
+          : '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif';
+      const timerCard = document.querySelector(".timer-card");
+      const sideColumn = document.querySelector(".side-column");
+      const order = Array.isArray(config.layoutOrder) ? config.layoutOrder : ["timer", "tasks"];
+      timerCard.style.order = String(order.indexOf("timer"));
+      sideColumn.style.order = String(order.indexOf("tasks"));
+      elements.historyList.hidden = config.showHistory === false;
+      elements.historyList.previousElementSibling.hidden = config.showHistory === false;
+      elements.systemAnnouncement.textContent = config.announcement || "";
+      elements.systemAnnouncement.hidden = !config.announcement;
+      elements.systemVersion.textContent = config.version || "";
+      elements.sound.setAttribute("aria-checked", String(state.sound));
+      render();
+    }
+
+    function fillAdminConfig(config) {
+      const form = elements.adminConfigForm;
+      for (const key of ["focus", "short", "long", "version", "accent", "background", "font", "announcement", "changelog"]) {
+        if (form.elements.namedItem(key)) form.elements.namedItem(key).value = config[key] ?? "";
+      }
+      form.elements.namedItem("sound").checked = config.sound !== false;
+      form.elements.namedItem("layoutOrder").value = (config.layoutOrder || ["timer", "tasks"]).join(",");
+    }
+
+    async function loadPendingApplications() {
+      const data = await apiRequest("/api/admin/applications");
+      elements.pendingApplications.replaceChildren();
+      if (!data.applications.length) {
+        const empty = document.createElement("li");
+        empty.textContent = "目前沒有待審核申請。";
+        elements.pendingApplications.append(empty);
+        return;
+      }
+      for (const application of data.applications) {
+        const item = document.createElement("li");
+        const email = document.createElement("span");
+        email.textContent = application.email;
+        const approve = document.createElement("button");
+        approve.className = "secondary-button";
+        approve.type = "button";
+        approve.textContent = "核准";
+        approve.addEventListener("click", () => reviewApplication(application.id, "approve"));
+        const reject = document.createElement("button");
+        reject.className = "secondary-button";
+        reject.type = "button";
+        reject.textContent = "拒絕";
+        reject.addEventListener("click", () => reviewApplication(application.id, "reject"));
+        const actions = document.createElement("span");
+        actions.className = "account-actions";
+        actions.append(approve, reject);
+        item.append(email, actions);
+        elements.pendingApplications.append(item);
+      }
+    }
+
+    async function reviewApplication(userId, decision) {
+      try {
+        await apiRequest(`/api/admin/applications/${userId}/${decision}`, { method: "POST", body: "{}" });
+        await loadPendingApplications();
+      } catch (error) {
+        elements.adminNotice.textContent = error.message;
+      }
+    }
+
+    async function showSignedInUser(user) {
+      currentUser = user;
+      elements.authForm.hidden = Boolean(user);
+      elements.authLogout.hidden = !user;
+      elements.adminPanel.hidden = !user || !["admin", "superadmin"].includes(user.role);
+      elements.approvalPanel.hidden = !user || user.role !== "superadmin";
+      elements.authStatus.textContent = user ? `已登入：${user.email}` : "目前使用本機保存。";
+      if (!user) return;
+      elements.adminRole.textContent = user.role === "superadmin" ? "SuperAdmin" : "管理員";
+      if (elements.adminPanel.hidden) return;
+      const config = await apiRequest("/api/public-config");
+      fillAdminConfig(config.config);
+      if (user.role === "superadmin") await loadPendingApplications();
+    }
+
+    async function initializeRemote() {
+      try {
+        const data = await apiRequest("/api/public-config");
+        applyServerConfig(data.config);
+        if (data.turnstileSiteKey) {
+          const script = document.createElement("script");
+          script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          script.async = true;
+          script.defer = true;
+          script.onload = () => {
+            turnstileWidget = window.turnstile.render("#turnstile-container", { sitekey: data.turnstileSiteKey });
+          };
+          document.head.append(script);
+        } else {
+          document.querySelector("#turnstile-container").textContent = "伺服器尚未設定 Turnstile，帳號操作目前停用。";
+        }
+        const auth = await apiRequest("/api/auth/me");
+        await showSignedInUser(auth.user);
+        if (auth.user) await prepareCloudSync();
+      } catch (_error) {
+        elements.authStatus.textContent = "離線模式：資料只保存在此瀏覽器。";
+      }
+    }
+
+    async function prepareCloudSync() {
+      const result = await apiRequest("/api/state");
+      const localExists = Boolean(localStorage.getItem(STORAGE_KEY));
+      const syncedAt = localStorage.getItem("slowly-pomodoro-cloud-synced-at");
+      if (result.state && syncedAt === result.updatedAt) {
+        cloudRevision = result.updatedAt;
+        elements.authStatus.textContent = `已同步至帳號：${currentUser.email}`;
+        return;
+      }
+      if (result.state && localExists) {
+        remoteState = result;
+        cloudRevision = result.updatedAt;
+        syncPaused = true;
+        window.clearTimeout(syncTimer);
+        elements.cloudChoice.hidden = false;
+        elements.authStatus.textContent = "本機與雲端都有資料，請選擇要保留的版本。";
+        return;
+      }
+      if (result.state) {
+        cloudRevision = result.updatedAt;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(result.state));
+        localStorage.setItem("slowly-pomodoro-cloud-synced-at", result.updatedAt);
+        window.location.reload();
+        return;
+      }
+      cloudRevision = null;
+      await syncCloudState(serializeState());
+    }
+
+    async function refreshServerConfig() {
+      try {
+        const data = await apiRequest("/api/public-config");
+        if (JSON.stringify(data.config) !== JSON.stringify(systemConfig)) applyServerConfig(data.config);
+      } catch (_error) {
+        // Keep the current cached configuration while the server is unavailable.
+      }
     }
 
     function formatTime(seconds) {
@@ -921,6 +1246,18 @@
         item.append(checkbox, text, remove);
         elements.todoList.append(item);
       });
+      const recentHistory = [...state.history].reverse().slice(0, 8);
+      elements.historyList.replaceChildren(...(recentHistory.length ? recentHistory.map((entry) => {
+        const item = document.createElement("li");
+        item.className = "history-item";
+        const date = new Date(entry.completedAt);
+        const label = document.createElement("strong");
+        label.textContent = Number.isNaN(date.getTime()) ? "專注完成" : new Intl.DateTimeFormat("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+        const duration = document.createElement("span");
+        duration.textContent = `${Math.round(entry.durationSeconds / 60)} 分鐘`;
+        item.append(label, duration);
+        return item;
+      }) : [Object.assign(document.createElement("li"), { className: "empty-state", textContent: "完成專注後，紀錄會顯示在這裡。" })]));
     }
 
     function modeChanged(mode, message = "") {
@@ -982,6 +1319,8 @@
       let nextMode = state.mode;
       let message;
       if (state.mode === "focus") {
+        state.history.push({ mode: "focus", completedAt: new Date().toISOString(), durationSeconds: state.settings.focus * 60 });
+        state.history = state.history.slice(-1000);
         const record = todayRecord();
         record.completed += 1;
         const longBreak = record.completed % 4 === 0;
@@ -1013,7 +1352,6 @@
         return;
       }
       render();
-      if (Math.ceil(state.remaining) !== lastSavedSecond) saveState();
     }
 
     document.querySelectorAll("[data-mode-button]").forEach((button) => {
@@ -1070,6 +1408,7 @@
           return;
         }
         state.settings[mode] = value;
+        state.settingsCustomized = true;
         if (state.mode === mode) {
           state.remaining = value * 60;
           if (state.running) state.deadline = Date.now() + state.remaining * 1000;
@@ -1238,11 +1577,105 @@
       render();
     });
 
+    function captchaToken() {
+      if (!window.turnstile || turnstileWidget === null) return "";
+      return window.turnstile.getResponse(turnstileWidget);
+    }
+
+    async function submitAuthAction(action) {
+      elements.authNotice.textContent = "";
+      try {
+        const result = await apiRequest(`/api/auth/${action}`, {
+          method: "POST",
+          body: JSON.stringify({
+            email: elements.authEmail.value.trim(),
+            password: elements.authPassword.value,
+            captchaToken: captchaToken()
+          })
+        });
+        if (action === "admin-application") {
+          elements.authNotice.textContent = result.message;
+        } else {
+          await showSignedInUser(result.user);
+          await prepareCloudSync();
+        }
+      } catch (error) {
+        elements.authNotice.textContent = error.message;
+      } finally {
+        if (window.turnstile && turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
+      }
+    }
+
+    elements.authForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      submitAuthAction("login");
+    });
+
+    document.querySelectorAll("[data-auth-action]").forEach((button) => {
+      button.addEventListener("click", () => submitAuthAction(button.dataset.authAction));
+    });
+
+    elements.authLogout.addEventListener("click", async () => {
+      try {
+        await apiRequest("/api/auth/logout", { method: "POST", body: "{}" });
+        currentUser = null;
+        syncPaused = false;
+        elements.cloudChoice.hidden = true;
+        await showSignedInUser(null);
+      } catch (error) {
+        elements.authNotice.textContent = error.message;
+      }
+    });
+
+    elements.cloudLoad.addEventListener("click", () => {
+      if (!remoteState || !remoteState.state) return;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteState.state));
+      localStorage.setItem("slowly-pomodoro-cloud-synced-at", remoteState.updatedAt);
+      window.location.reload();
+    });
+
+    elements.cloudUpload.addEventListener("click", async () => {
+      syncPaused = false;
+      elements.cloudChoice.hidden = true;
+      await syncCloudState(serializeState());
+    });
+
+    elements.adminConfigForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const config = {
+        focus: Number(form.elements.namedItem("focus").value),
+        short: Number(form.elements.namedItem("short").value),
+        long: Number(form.elements.namedItem("long").value),
+        version: form.elements.namedItem("version").value.trim(),
+        accent: form.elements.namedItem("accent").value,
+        background: form.elements.namedItem("background").value,
+        font: form.elements.namedItem("font").value,
+        sound: form.elements.namedItem("sound").checked,
+        layoutOrder: form.elements.namedItem("layoutOrder").value.split(","),
+        announcement: form.elements.namedItem("announcement").value,
+        changelog: form.elements.namedItem("changelog").value
+      };
+      try {
+        const result = await apiRequest("/api/admin/config", {
+          method: "PUT",
+          body: JSON.stringify(config)
+        });
+        applyServerConfig(result.config);
+        fillAdminConfig(result.config);
+        elements.adminNotice.textContent = "全站設定已發布。";
+      } catch (error) {
+        elements.adminNotice.textContent = error.message;
+      }
+    });
+
     // 以結束時間計算剩餘秒數，避免背景分頁節流導致計時累積誤差。
     window.setInterval(updateClock, 250);
+    window.setInterval(refreshServerConfig, 60_000);
     elements.themeMode.value = state.themeMode;
     renderEncouragementSettings();
     render();
+    initializeRemote();
   </script>
 </body>
 </html>
